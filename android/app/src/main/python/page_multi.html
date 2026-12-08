@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超星刷课助手 · 多账号版</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root{
+    --glass: rgba(255,255,255,.14);
+    --glass-strong: rgba(255,255,255,.22);
+    --stroke: rgba(255,255,255,.35);
+    --txt:#f4f7ff;
+    --sub: rgba(244,247,255,.72);
+    --accent1:#5ad1ff; --accent2:#7c8bff; --accent3:#b06bff;
+  }
+  html,body{ height:100%; }
+  body{
+    font-family:"SF Pro Display","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--txt); min-height:100vh; padding:26px 22px 60px;
+    background:#0b1020; position:relative; overflow-x:hidden;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; z-index:-2;
+    background:url('bg.png') center/cover no-repeat;
+    transform:scale(1.05); filter:saturate(1.1);
+  }
+  body::after{
+    content:""; position:fixed; inset:0; z-index:-1;
+    background:linear-gradient(160deg,rgba(20,28,60,.35),rgba(8,12,30,.62));
+    backdrop-filter:blur(2px);
+  }
+  .wrap{ max-width:1080px; margin:0 auto; }
+  .glass{
+    background:var(--glass); border:1px solid var(--stroke);
+    border-radius:22px; backdrop-filter:blur(34px) saturate(180%);
+    -webkit-backdrop-filter:blur(34px) saturate(180%);
+    box-shadow:0 12px 40px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  /* 顶部 */
+  .topbar{ display:flex; align-items:center; gap:16px; padding:18px 22px; margin-bottom:20px; }
+  .avatar{ width:58px; height:58px; border-radius:50%; object-fit:cover; border:2px solid var(--stroke);
+    box-shadow:0 6px 18px rgba(0,0,0,.35); background:#fff; }
+  .topbar h1{ font-size:22px; font-weight:700; letter-spacing:.5px; }
+  .topbar p{ font-size:13px; color:var(--sub); margin-top:3px; }
+  .creator{ font-size:16px; font-weight:800; color:#ffd76a; margin-top:7px; letter-spacing:.3px;
+    text-shadow:0 0 14px rgba(255,215,106,.5); }
+  .spacer{ flex:1; }
+  /* 液态按钮 */
+  .btn{ position:relative; border:none; cursor:pointer; color:#fff; font-weight:600; font-size:14px;
+    padding:11px 20px; border-radius:14px; overflow:hidden;
+    background:linear-gradient(100deg,var(--accent1),var(--accent2),var(--accent3),var(--accent1));
+    background-size:280% 100%; animation:flow 6s linear infinite;
+    box-shadow:0 8px 22px rgba(90,140,255,.35); transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .btn:hover{ transform:translateY(-2px); box-shadow:0 12px 28px rgba(120,120,255,.5); }
+  .btn:active{ transform:translateY(0) scale(.98); }
+  .btn.ghost{ background:var(--glass-strong); border:1px solid var(--stroke); box-shadow:none; animation:none; }
+  .btn.small{ padding:8px 14px; font-size:13px; border-radius:11px; }
+  .btn.danger{ background:linear-gradient(100deg,#ff6b8b,#ff8e6b,#ff6b8b); background-size:220% 100%; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+  @keyframes flow{ 0%{background-position:0% 0} 100%{background-position:280% 0} }
+  /* 区块标题 */
+  .sec-title{ font-size:14px; font-weight:700; color:var(--sub); margin:22px 4px 10px; letter-spacing:1px; }
+  /* 输入 */
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:12px; color:var(--sub); }
+  input,select{
+    width:100%; background:rgba(255,255,255,.12); border:1px solid var(--stroke);
+    border-radius:12px; padding:11px 13px; color:var(--txt); font-size:14px; outline:none;
+    transition:border-color .2s, background .2s;
+  }
+  input::placeholder{ color:rgba(244,247,255,.4); }
+  input:focus,select:focus{ border-color:var(--accent1); background:rgba(255,255,255,.18); }
+  select option{ color:#111; }
+  .keylink{ display:inline-block; margin-top:9px; font-size:13px; font-weight:600;
+    color:var(--accent1); text-decoration:none; letter-spacing:.2px; }
+  .keylink:hover{ text-decoration:underline; }
+  .grid{ display:grid; gap:12px; }
+  .g3{ grid-template-columns:repeat(3,1fr); }
+  .g4{ grid-template-columns:repeat(4,1fr); }
+  .g2{ grid-template-columns:repeat(2,1fr); }
+  .panel{ padding:18px 20px; }
+  .add-row{ display:grid; grid-template-columns:1.2fr 1.2fr 1fr auto; gap:12px; align-items:end; }
+  /* 开关 */
+  .switch{ display:flex; align-items:center; gap:8px; font-size:13px; }
+  .track{ width:46px; height:26px; border-radius:20px; background:rgba(255,255,255,.18); position:relative;
+    border:1px solid var(--stroke); cursor:pointer; transition:background .25s; flex:none; }
+  .track::after{ content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%;
+    background:#fff; transition:transform .25s cubic-bezier(.4,1.4,.6,1); box-shadow:0 2px 6px rgba(0,0,0,.3); }
+  .track.on{ background:linear-gradient(90deg,var(--accent1),var(--accent2)); }
+  .track.on::after{ transform:translateX(20px); }
+  /* 账号卡片 */
+  .acct{ padding:18px 20px; margin-bottom:16px; }
+  .acct-head{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .acct-name{ font-size:16px; font-weight:700; }
+  .acct-label{ font-size:12px; color:var(--sub); background:rgba(255,255,255,.12); padding:3px 10px; border-radius:20px; }
+  .badge{ font-size:12px; padding:4px 12px; border-radius:20px; font-weight:600; }
+  .badge.run{ background:rgba(90,209,122,.25); border:1px solid rgba(120,230,150,.5); }
+  .badge.idle{ background:rgba(255,255,255,.14); border:1px solid var(--stroke); color:var(--sub); }
+  .badge.err{ background:rgba(255,107,139,.25); border:1px solid rgba(255,120,150,.5); }
+  .acct-actions{ margin-left:auto; display:flex; gap:9px; }
+  .courses{ margin-top:14px; display:flex; flex-direction:column; gap:8px; }
+  .course{ display:flex; align-items:center; gap:11px; padding:9px 12px; border-radius:13px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); }
+  .course input[type=checkbox]{ width:18px; height:18px; accent-color:var(--accent2); flex:none; }
+  .course .ct{ font-size:14px; }
+  .course .cid{ font-size:11px; color:var(--sub); }
+  /* 课程行 + 章节选择 */
+  .crow{ display:flex; align-items:center; gap:9px; }
+  .crow .course{ flex:1; min-width:0; }
+  .course .ct{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chsum{ font-size:11.5px; color:var(--sub); background:rgba(255,255,255,.1);
+    border:1px solid rgba(255,255,255,.14); padding:3px 9px; border-radius:20px; flex:none; white-space:nowrap; }
+  .chsum.on{ color:#9fd8ff; background:rgba(90,209,255,.16); border-color:rgba(90,209,255,.45); }
+  .btn.mini{ padding:5px 11px; font-size:12px; border-radius:9px; }
+  .mask{ position:fixed; inset:0; z-index:60; background:rgba(6,9,20,.62);
+    backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:24px; }
+  .sheet{ width:100%; max-width:620px; max-height:82vh; display:flex; flex-direction:column; padding:18px 20px; }
+  .sheet-head{ display:flex; align-items:flex-start; gap:12px; }
+  .sheet-head .btn{ margin-left:auto; flex:none; }
+  .sheet-title{ font-size:16px; font-weight:700; }
+  .sheet-sub{ font-size:12px; color:var(--sub); margin-top:4px; line-height:1.5; }
+  .sheet-body{ margin-top:12px; overflow-y:auto; display:flex; flex-direction:column; gap:5px;
+    padding:10px 12px; border-radius:14px; background:rgba(0,0,0,.2);
+    border:1px solid rgba(255,255,255,.08); flex:1; min-height:120px; }
+  .sheet-foot{ margin-top:12px; display:flex; gap:9px; justify-content:flex-end; flex-wrap:wrap; }
+  .chrow{ display:flex; align-items:center; gap:9px; padding:7px 8px; border-radius:10px; font-size:13px; }
+  .chrow:hover{ background:rgba(255,255,255,.07); }
+  .chrow input[type=checkbox]{ width:16px; height:16px; accent-color:var(--accent2); flex:none; }
+  .chrow .cnm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chrow .cf{ font-size:11px; color:#9fe6c0; background:rgba(124,240,168,.12); padding:2px 8px;
+    border-radius:20px; flex:none; }
+  .chrow .cj{ font-size:11px; color:rgba(244,247,255,.42); flex:none; }
+  /* 进度条 */
+  .prog-wrap{ margin-top:14px; display:flex; flex-direction:column; gap:12px; }
+  .prog .meta{ display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px; }
+  .prog .meta .ch{ color:var(--sub); max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar{ height:12px; border-radius:10px; background:rgba(255,255,255,.12); overflow:hidden; border:1px solid rgba(255,255,255,.14); }
+  .fill{ height:100%; border-radius:10px; width:0%;
+    background:linear-gradient(100deg,var(--accent1),var(--accent2),var(--accent3),var(--accent1));
+    background-size:280% 100%; animation:flow 4s linear infinite;
+    transition:width .55s cubic-bezier(.3,.8,.3,1); box-shadow:0 0 12px rgba(120,150,255,.5); }
+  .hint{ font-size:13px; color:var(--sub); padding:14px; text-align:center; }
+  .prog .meta .ptitle{ font-weight:700; font-size:13.5px; max-width:62%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pct-big{ font-size:18px; font-weight:800; color:#7cf0c8; text-shadow:0 0 12px rgba(124,240,200,.5); }
+  .psum{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:9px; font-size:12.5px; }
+  .psum .tag{ padding:3px 10px; border-radius:20px; font-weight:700; border:1px solid rgba(255,255,255,.15); }
+  .psum .tag.done{ color:#7cf0a8; background:rgba(124,240,168,.12); }
+  .psum .tag.wait{ color:#b9c6d8; background:rgba(255,255,255,.08); }
+  .psum .tag.skip{ color:#ffd76a; background:rgba(255,215,106,.12); }
+  .psum .tag.fail{ color:#ff9db4; background:rgba(255,157,180,.12); }
+  .psum .tag.icon{ color:#9fd0ff; background:rgba(159,208,255,.12); }
+  .psum .tag.unv{ color:#e6b8ff; background:rgba(230,184,255,.12); }
+  .psum .tot{ color:var(--sub); font-size:12px; margin-left:auto; }
+  .cache-tip{ display:inline-block; margin-left:10px; padding:2px 9px; border-radius:11px;
+    background:rgba(159,208,255,.13); color:#9fd0ff; font-size:12px; }
+  .chdet{ margin-top:10px; }
+  .chdet summary{ cursor:pointer; font-size:12.5px; color:var(--accent1); font-weight:600; }
+  .chlist{ margin-top:9px; max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:5px;
+    padding:11px 12px; border-radius:12px; background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.08); }
+  .ch-item{ display:flex; align-items:center; gap:9px; font-size:12.5px; }
+  .ch-item .mk{ width:18px; flex:none; text-align:center; font-weight:800; }
+  .ch-item .nm{ color:var(--sub); }
+  .ch-item.done .nm{ color:#9fe6c0; }
+  .ch-item.done .mk{ color:#7cf0a8; }
+  .ch-item.wait .mk{ color:#7d8aa0; }
+  .ch-item.skip .mk{ color:#ffd76a; }
+  .ch-item.skip .nm{ color:#e8cf8a; }
+  .ch-item .cj{ font-size:11px; color:rgba(244,247,255,.4); margin-left:auto; flex:none; }
+  .chgrp{ font-size:11.5px; letter-spacing:.6px; color:var(--sub); margin:6px 0 1px; font-weight:700; }
+  .chgrp.done{ color:#7cf0a8; }
+  .chgrp.wait{ color:#b9c6d8; }
+  .ch-item.fail .mk{ color:#ff9db4; }
+  .ch-item.fail .nm{ color:#f0a8bc; }
+  .ch-item.icon .mk{ color:#9fd0ff; }
+  .ch-item.icon .nm{ color:#a9c8e6; }
+  .ch-item.unverified .mk{ color:#e6b8ff; }
+  .ch-item.unverified .nm{ color:#c9a8dd; }
+  .err-text{ font-size:12.5px; color:#ff9db4; margin-top:10px; word-break:break-all; }
+  details{ margin-top:14px; }
+  summary{ cursor:pointer; font-size:13px; color:var(--sub); font-weight:600; list-style:none; }
+  summary::before{ content:"▸ "; } details[open] summary::before{ content:"▾ "; }
+  .ov-grid{ margin-top:12px; }
+  .all-actions{ display:flex; gap:12px; margin-top:6px; }
+  .credit{ font-size:13px; color:var(--sub); line-height:1.7; padding:14px 20px; margin-bottom:20px; }
+  .credit a{ color:var(--accent1); text-decoration:none; font-weight:600; }
+  .credit .star{ color:#ffd75e; }
+  .toast{ position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(20px); opacity:0;
+    padding:13px 24px; border-radius:14px; background:rgba(20,26,48,.85); border:1px solid var(--stroke);
+    backdrop-filter:blur(20px); font-size:14px; transition:.3s; z-index:99; pointer-events:none; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  @media(max-width:720px){ .g3,.g4{grid-template-columns:1fr 1fr} .add-row{grid-template-columns:1fr 1fr} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar glass">
+    <img class="avatar" src="avatar.jpg" alt="avatar">
+    <div><h1>超星刷课助手</h1>
+      <div class="creator">二创作者为 dy-zygisk　更新链接在迅雷搜 老羊的任意门</div>
+      <p>单窗口 · 多账号同时刷课 · 独立进度</p></div>
+    <div class="spacer"></div>
+    <div class="all-actions">
+      <button class="btn small" onclick="startAll()">全部开始</button>
+      <button class="btn small ghost" onclick="stopAll()">全部停止</button>
+    </div>
+  </div>
+
+  <div class="glass credit">
+    本项目引用 GitHub 上 <a href="https://github.com/Samueli924/chaoxing" target="_blank" rel="noopener">Samueli924/chaoxing</a> 开源项目，大家快去给他的仓库加星吧<span class="star">★</span> · 本项目完全免费<span id="cacheline" class="cache-tip"></span>
+  </div>
+
+  <div class="sec-title">全局默认设置（单个账号可覆盖）</div>
+  <div class="glass panel">
+    <div class="grid g4">
+      <div class="field"><label>播放倍速（1-4）</label><input id="g_speed" type="number" min="1" max="4" step="0.1"></div>
+      <div class="field"><label>并发线程（1-4）</label><input id="g_jobs" type="number" min="1" max="4"></div>
+      <div class="field"><label>DeepSeek API Key</label><input id="g_key" type="password" placeholder="留空则不修改"></div>
+      <div class="field" style="justify-content:flex-end">
+        <div class="switch"><div class="track" id="t_quiz" onclick="toggle('t_quiz')"></div>只刷测验</div>
+        <div class="switch"><div class="track" id="t_check" onclick="toggle('t_check')"></div>自动核查</div>
+      </div>
+    </div>
+    <div style="margin-top:14px;text-align:right"><button class="btn small" onclick="saveGlobal()">保存全局设置</button></div>
+  </div>
+
+  <div class="sec-title">添加账号</div>
+  <div class="glass panel">
+    <div class="add-row">
+      <div class="field"><label>学习通账号</label><input id="a_user" placeholder="手机号/学号"></div>
+      <div class="field"><label>密码</label><input id="a_pass" type="password"></div>
+      <div class="field"><label>备注（可选）</label><input id="a_label" placeholder="如：我的小号"></div>
+      <button class="btn" onclick="addAccount()">添加账号</button>
+    </div>
+  </div>
+
+  <div class="sec-title">账号列表</div>
+  <div id="accounts"></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="mask" id="chapmask" style="display:none" onclick="if(event.target===this)closeChapters()">
+  <div class="sheet glass">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <div class="sheet-title" id="chaptitle">选择要刷的章节</div>
+        <div class="sheet-sub" id="chapsub"></div>
+      </div>
+      <button class="btn small ghost" onclick="closeChapters()">关闭</button>
+    </div>
+    <div class="sheet-body" id="chapbody"></div>
+    <div class="sheet-foot">
+      <button class="btn small ghost" onclick="chapAll(true)">全选</button>
+      <button class="btn small ghost" onclick="chapAll(false)">全不选</button>
+      <button class="btn small ghost" onclick="refreshChapters()">从学习通刷新章节</button>
+      <button class="btn small" onclick="saveChapters()">保存选择</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="hwmusk" style="display:none" onclick="if(event.target===this)closeHomework()">
+  <div class="sheet glass" style="max-width:760px">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <div class="sheet-title" id="hwtitle">课程作业</div>
+        <div class="sheet-sub" id="hwsub">这里列出老师布置的课程作业；勾选后点「开始作业」，不需要先刷课，随时可以停。</div>
+      </div>
+      <button class="btn small ghost" onclick="closeHomework()">关闭</button>
+    </div>
+    <div class="hwbar">
+      <select id="hwcourse" onchange="renderHW()"></select>
+      <select id="hwstatus" onchange="renderHW()">
+        <option value="todo">只看未交/可做</option>
+        <option value="all">全部作业</option>
+        <option value="done">只看已完成</option>
+      </select>
+      <button class="btn small ghost" onclick="scanHW()">从学习通刷新</button>
+      <button class="btn small" onclick="startHW()">开始作业</button>
+      <button class="btn small danger" onclick="stopHW()">停止</button>
+      <span class="hint" id="hwprog" style="margin-left:auto"></span>
+    </div>
+    <div class="sheet-body" id="hwbody"></div>
+  </div>
+</div>
+
+<style>
+  .hwbtn{ background:linear-gradient(135deg,var(--accent2,#7c5cff),var(--accent,#4aa8ff)); color:#fff; }
+  .hwbar{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  .hwbar select{ background:rgba(255,255,255,.06); color:inherit; border:1px solid rgba(255,255,255,.14);
+    border-radius:10px; padding:7px 10px; font-size:12.5px; outline:none;
+    width:auto; min-width:150px; max-width:260px; flex:0 0 auto; }
+  .hwrow{ display:flex; align-items:center; gap:9px; padding:8px; border-radius:10px; font-size:13px; }
+  .hwrow:hover{ background:rgba(255,255,255,.07); }
+  .hwrow input[type=checkbox]{ width:16px; height:16px; accent-color:var(--accent2); flex:none; }
+  .hwrow .cnm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hwrow .cst{ font-size:11px; padding:2px 8px; border-radius:999px; }
+  .cst.todo{ color:#ffd9a0; background:rgba(255,180,80,.16); }
+  .cst.done{ color:#9fe6c0; background:rgba(124,230,170,.14); }
+  .cst.unknown{ color:#cfd6e6; background:rgba(255,255,255,.10); }
+</style>
+
+<script>
+let GLOBAL = {speed:2,jobs:3,quiz_only:false,auto_check:true};
+const $ = id => document.getElementById(id);
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+function toggle(id){ $(id).classList.toggle('on'); }
+function isOn(id){ return $(id).classList.contains('on'); }
+async function api(url,method='GET',body){
+  const opt={method,headers:{'Content-Type':'application/json'}};
+  if(body) opt.body=JSON.stringify(body);
+  const r=await fetch(url,opt); return r.json();
+}
+
+async function loadGlobal(){
+  const g=await api('/api/global');
+  GLOBAL={speed:g.speed,jobs:g.jobs,quiz_only:g.quiz_only,auto_check:g.auto_check};
+  $('g_speed').value=g.speed; $('g_jobs').value=g.jobs;
+  $('g_key').value='';
+  $('t_quiz').classList.toggle('on',g.quiz_only);
+  $('t_check').classList.toggle('on',g.auto_check);
+}
+async function saveGlobal(){
+  const body={speed:parseFloat($('g_speed').value)||2,jobs:parseInt($('g_jobs').value)||3,
+    quiz_only:isOn('t_quiz'),auto_check:isOn('t_check')};
+  const k=$('g_key').value.trim(); if(k) body.api_key=k;
+  const r=await api('/api/global','POST',body);
+  if(r.ok){ toast('全局设置已保存'); loadGlobal(); } else toast('保存失败：'+(r.error||''));
+}
+
+async function addAccount(){
+  const username=$('a_user').value.trim(), password=$('a_pass').value.trim(), label=$('a_label').value.trim();
+  if(!username||!password){ toast('请填写账号和密码'); return; }
+  const r=await api('/api/accounts','POST',{username,password,label});
+  if(r.ok){ toast('账号已添加'); $('a_user').value=''; $('a_pass').value=''; $('a_label').value=''; refresh(); }
+  else toast(r.error||'添加失败');
+}
+async function delAccount(uid){
+  const r=await api('/api/accounts/'+uid,'DELETE');
+  if(r.ok){ toast('账号已删除'); refresh(); } else toast(r.error||'删除失败');
+}
+async function loadCourses(uid){
+  const password=$('pw_'+uid).value.trim();
+  const r=await api('/api/accounts/'+uid+'/load','POST',{password});
+  if(r.ok){ toast('课程读取成功，共 '+r.courses.length+' 门'); refresh(); }
+  else toast(r.error||'读取失败');
+}
+function syncEndpoint(uid){
+  const sel=$('om_'+uid);
+  const opt=sel?sel.selectedOptions[0]:null;
+  const ep=opt&&opt.dataset.endpoint?opt.dataset.endpoint:'';
+  const addr=$('oe_'+uid);
+  if(addr){ addr.value=ep; }
+  const link=$('lk_'+uid);
+  if(link){
+    const url=opt&&opt.dataset.console?opt.dataset.console:'';
+    if(url){
+      link.href=url;
+      link.textContent='点此前往该平台获取 / 复制 API Key';
+      link.style.display='inline-block';
+    }else{
+      link.href='#';
+      link.style.display='none';
+    }
+  }
+}
+function ovBody(uid){
+  const get=id=>{const e=$(id+'_'+uid); return e?e.value.trim():'';};
+  const b={};
+  const sp=get('os'); if(sp) b.speed=parseFloat(sp);
+  const jb=get('oj'); if(jb) b.jobs=parseInt(jb);
+  const md=get('om'); if(md) b.model=md;
+  const ep=get('oe'); if(ep) b.endpoint=ep;
+  const ky=get('ok'); if(ky) b.api_key=ky;
+  b.quiz_only=isOn('oq_'+uid); b.auto_check=isOn('oc_'+uid);
+  return b;
+}
+async function startAcct(uid){
+  const password=$('pw_'+uid).value.trim();
+  const courses=[...document.querySelectorAll('#courses_'+uid+' input:checked')].map(c=>c.value);
+  if(!courses.length){ toast('请至少勾选一门课程'); return; }
+  const body=Object.assign({password,courses},ovBody(uid));
+  const acc=ACCTS[uid];
+  if(acc&&acc.chapter_map&&Object.keys(acc.chapter_map).length){ body.chapter_map=acc.chapter_map; }
+  const r=await api('/api/accounts/'+uid+'/start','POST',body);
+  if(r.ok) toast('已开始刷课'); else toast(r.error||'启动失败');
+}
+async function stopAcct(uid){
+  const r=await api('/api/accounts/'+uid+'/stop','POST'); toast(r.msg||'已停止');
+}
+async function startAll(){ const r=await api('/api/start_all','POST');
+  const fail=r.results.filter(x=>!x.ok&&!x.skip); toast(fail.length?('部分账号启动失败：'+fail[0].error):'全部已开始'); }
+async function stopAll(){ await api('/api/stop_all','POST'); toast('全部已停止'); }
+
+function render(accts){
+  const host=$('accounts');
+  if(!accts.length){ host.innerHTML='<div class="glass hint">还没有账号，先在上方添加一个吧</div>'; return; }
+  // 首次创建结构；已存在则只更新动态部分
+  accts.forEach(a=>{ ACCTS[a.uid]=a;
+    let el=$('acct_'+a.uid);
+    if(!el){
+      el=document.createElement('div'); el.id='acct_'+a.uid; el.className='glass acct';
+      el.innerHTML=acctHTML(a); host.appendChild(el);
+    }
+    updateDynamic(a);
+  });
+  // 移除已删除账号
+  [...host.children].forEach(c=>{ if(!accts.find(a=>'acct_'+a.uid===c.id)) c.remove(); });
+}
+function maskPhone(v){
+  v=String(v||'');
+  if(/^1\d{10}$/.test(v)){ return v.slice(0,3)+'****'+v.slice(7); }
+  if(v.length<=4){ return '*'.repeat(v.length); }
+  if(v.length<=8){ return v.slice(0,1)+'***'+v.slice(-1); }
+  return v.slice(0,2)+'****'+v.slice(-2);
+}
+function chMark(s){
+  if(s==='done') return '✓';
+  if(s==='skip') return '–';
+  if(s==='fail') return '✕';
+  if(s==='icon') return '◌';
+  if(s==='unverified') return '?';
+  return '○';
+}
+function esc(v){
+  return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function acctHTML(a){
+  const courses=(a.courses||[]).map(c=>courseRow(a,c)).join('') ||
+    '<div class="hint" style="padding:10px">尚未读取课程，输入密码后点「读取课程」</div>';
+  return `
+    <div class="acct-head">
+      <span class="acct-name" title="已做隐私保护">${maskPhone(a.username)}</span>
+      ${a.label?`<span class="acct-label">${a.label}</span>`:''}
+      <span class="badge" id="badge_${a.uid}"></span>
+      <div class="acct-actions">
+        <button class="btn small hwbtn" onclick="openHomework('${a.uid}')">作业</button>
+        <button class="btn small ghost" onclick="loadCourses('${a.uid}')">读取课程</button>
+        <button class="btn small" id="startbtn_${a.uid}" onclick="startAcct('${a.uid}')">开始</button>
+        <button class="btn small danger" onclick="stopAcct('${a.uid}')">停止</button>
+        <button class="btn small ghost" onclick="delAccount('${a.uid}')">删除</button>
+      </div>
+    </div>
+    <div class="field" style="margin-top:12px;max-width:340px"><label>密码（重启/读取时使用，已保存可留空）</label>
+      <input id="pw_${a.uid}" type="password" placeholder="留空则使用已保存密码"></div>
+    <div class="courses" id="courses_${a.uid}">${courses}</div>
+    <details><summary>该账号独立设置（留空即使用全局默认）</summary>
+      <div class="grid g3 ov-grid">
+        <div class="field"><label>独立倍速</label><input id="os_${a.uid}" type="number" min="1" max="4" step="0.1" placeholder="全局"></div>
+        <div class="field"><label>独立并发</label><input id="oj_${a.uid}" type="number" min="1" max="4" placeholder="全局"></div>
+        <div class="field"><label>独立模型（选择后自动填充 API 地址）</label>
+          <select id="om_${a.uid}" onchange="syncEndpoint('${a.uid}')">
+            <option value="">全局默认</option>
+            <optgroup label="DeepSeek">
+              <option value="deepseek-chat" data-endpoint="https://api.deepseek.com/v1" data-console="https://platform.deepseek.com/api_keys">deepseek-chat（最好用·性价比首选）</option>
+              <option value="deepseek-reasoner" data-endpoint="https://api.deepseek.com/v1" data-console="https://platform.deepseek.com/api_keys">deepseek-reasoner（推理最强·较贵较慢）</option>
+            </optgroup>
+            <optgroup label="硅基流动 SiliconFlow">
+              <option value="Qwen/Qwen2.5-7B-Instruct" data-endpoint="https://api.siliconflow.cn/v1" data-console="https://cloud.siliconflow.cn/account/ak">Qwen/Qwen2.5-7B-Instruct（完全免费·最省钱）</option>
+            </optgroup>
+            <optgroup label="智谱 GLM">
+              <option value="glm-4-flash" data-endpoint="https://open.bigmodel.cn/api/paas/v4" data-console="https://bigmodel.cn/usercenter/proj-mgmt/apikeys">glm-4-flash（完全免费·零成本）</option>
+            </optgroup>
+          </select>
+          <a id="lk_${a.uid}" class="keylink" target="_blank" style="display:none"></a>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:12px">
+        <div class="field"><label>独立 API 地址</label><input id="oe_${a.uid}" type="text" placeholder="如 https://api.deepseek.com/v1"></div>
+        <div class="field"><label>独立 API Key</label><input id="ok_${a.uid}" type="password" placeholder="全局"></div>
+      </div>
+      <div class="grid g2" style="margin-top:12px">
+        <div class="switch"><div class="track" id="oq_${a.uid}" onclick="toggle('oq_${a.uid}')"></div>只刷测验（覆盖全局）</div>
+        <div class="switch"><div class="track" id="oc_${a.uid}" onclick="toggle('oc_${a.uid}')"></div>自动核查（覆盖全局）</div>
+      </div>
+    </details>
+    <div class="prog-wrap" id="prog_${a.uid}"></div>
+    <div class="err-text" id="err_${a.uid}"></div>`;
+}
+function updateCourses(a){
+  const box=$('courses_'+a.uid);
+  if(!box) return;
+  if(!a.courses || !a.courses.length) return;   // 尚未读取，保留提示
+  const rows=box.querySelectorAll('input[type=checkbox]');
+  const existing=[...rows].map(cb=>cb.value);
+  const stateIds=a.courses.map(c=>String(c.id));
+  if(rows.length && existing.length===stateIds.length && stateIds.every(id=>existing.includes(id))){
+    // 列表已渲染：仅同步未手动操作的项，不打断用户勾选
+    rows.forEach(cb=>{ if(!cb.dataset.touched){ cb.checked=a.selected.includes(cb.value); } });
+    return;
+  }
+  // 首次读取课程：重建列表（保留已有勾选）
+  const current={}; rows.forEach(cb=>current[cb.value]=cb.checked);
+  box.innerHTML=a.courses.map(c=>{
+    const id=String(c.id);
+    const checked=current[id]!==undefined?current[id]:a.selected.includes(id);
+    return courseRow(a,c,checked);
+  }).join('');
+  box.querySelectorAll('input[type=checkbox]').forEach(cb=>
+    cb.addEventListener('change',()=>{cb.dataset.touched=1;}));
+}
+let ACCTS={};
+let CHAP={uid:null,cid:null};
+function courseRow(a,c,checked){
+  const id=String(c.id);
+  const on=(checked===undefined)?(a.selected||[]).includes(id):checked;
+  return `<div class="crow">
+      <label class="course"><input type="checkbox" value="${id}" ${on?'checked':''}>
+        <span class="ct">${esc(c.title)}</span><span class="cid">(${id})</span></label>
+      <span class="chsum" data-cid="${id}">全部章节</span>
+      <button class="btn mini ghost" onclick="openChapters('${a.uid}','${id}')">选章</button>
+    </div>`;
+}
+function syncChapChips(a){
+  const box=$('courses_'+a.uid);
+  if(!box) return;
+  box.querySelectorAll('.chsum').forEach(el=>{
+    const cid=el.dataset.cid;
+    const sel=((a.chapter_map||{})[cid])||[];
+    const cache=((a.chapter_cache||{})[cid])||[];
+    if(sel.length){
+      el.textContent=cache.length?('已选 '+sel.length+'/'+cache.length+' 章'):('已选 '+sel.length+' 章');
+      el.classList.add('on');
+    }else{
+      el.textContent=cache.length?('全部 '+cache.length+' 章'):'全部章节';
+      el.classList.remove('on');
+    }
+  });
+}
+function openChapters(uid,cid){
+  CHAP={uid:uid,cid:String(cid)};
+  $('chapmask').style.display='flex';
+  $('chapsub').textContent='';
+  renderChapters();
+  const cache=((ACCTS[uid]||{}).chapter_cache||{})[CHAP.cid]||[];
+  if(!cache.length) refreshChapters();
+}
+
+// ---------------- 独立作业 ----------------
+let HW={uid:null,items:[],poll:null};
+async function openHomework(uid){
+  HW.uid=uid;
+  $('hwmusk').style.display='flex';
+  $('hwbody').innerHTML='<div class="hint" style="padding:14px">正在读取作业列表…</div>';
+  const r=await api('/api/accounts/'+uid+'/homework');
+  HW.items=(r&&r.items)||[];
+  fillHWCourses(); renderHW(); updateHWProg((r&&r.homework)||{});
+  HW.poll=setInterval(async()=>{ if(!HW.uid) return;
+    try{ const t=await api('/api/accounts/'+HW.uid+'/homework'); updateHWProg(t.homework||{}); }catch(e){} },2000);
+}
+function closeHomework(){ $('hwmusk').style.display='none';
+  if(HW.poll){ clearInterval(HW.poll); HW.poll=null; } HW.uid=null; }
+function fillHWCourses(){
+  const sel=$('hwcourse'); const cur=sel.value;
+  const names=[...new Set(HW.items.map(i=>i.course||''))].filter(Boolean);
+  sel.innerHTML='<option value="">全部课程</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(cur) sel.value=cur;
+}
+function renderHW(){
+  const c=$('hwcourse').value, st=$('hwstatus').value;
+  const list=HW.items.filter(function(i){
+    if(c && i.course!==c) return false;
+    if(st==='done') return i.status==='done';
+    if(st==='todo') return i.status!=='done';
+    return true;
+  });
+  if(!list.length){ $('hwbody').innerHTML='<div class="hint" style="padding:14px">没有符合条件的作业。先点「从学习通刷新」读取老师布置的作业。</div>'; return; }
+  $('hwbody').innerHTML=list.map(i=>{
+    const cls=i.status==='done'?'done':(i.status==='todo'?'todo':'unknown');
+    const label=i.status==='done'?'已完成':(i.status==='todo'?'未交':'状态未知');
+    const dis=i.status==='done'?'disabled':'';
+    return `<label class="hwrow"><input type="checkbox" data-id="${esc(i.id)}" ${dis} ${i.status==='todo'?'checked':''}>
+      <span class="cnm">${esc(i.title)}</span>
+      <span class="hint" style="flex:none">${esc(i.course||'')}</span>
+      <span class="cst ${cls}">${label}</span></label>`;
+  }).join('');
+}
+async function scanHW(){
+  if(!HW.uid) return; toast('正在从学习通读取作业…');
+  const r=await api('/api/accounts/'+HW.uid+'/homework/scan','POST',{});
+  if(!r.ok){ toast(r.error||'读取失败'); return; }
+  HW.items=r.items||[]; fillHWCourses(); renderHW();
+  toast('已读取 '+HW.items.length+' 条作业');
+}
+async function startHW(){
+  if(!HW.uid) return;
+  const ids=[...$('hwbody').querySelectorAll('input:checked')].map(cb=>cb.dataset.id);
+  if(!ids.length){ toast('先勾选要做作业'); return; }
+  const r=await api('/api/accounts/'+HW.uid+'/homework/start','POST',{ids});
+  toast(r.ok?('开始做作业，共 '+r.total+' 条'):(r.error||'启动失败'));
+}
+async function stopHW(){ if(!HW.uid) return; await api('/api/accounts/'+HW.uid+'/homework/stop','POST',{}); toast('已停止作业'); }
+function updateHWProg(h){
+  const el=$('hwprog'); if(!el) return;
+  if(!h){ el.textContent=''; return; }
+  if(h.running){ el.textContent='进行中 · '+(h.current||'准备中'); }
+  else if(h.total){ el.textContent='上次完成 '+h.done+'/'+h.total+(h.error?(' · '+h.error):''); }
+  else { el.textContent=''; }
+}
+
+function closeChapters(){ $('chapmask').style.display='none'; CHAP={uid:null,cid:null}; }
+function renderChapters(){
+  if(!CHAP.uid) return;
+  const a=ACCTS[CHAP.uid]||{};
+  const cache=((a.chapter_cache||{})[CHAP.cid])||[];
+  const sel=((a.chapter_map||{})[CHAP.cid])||[];
+  const allMode=!sel.length;
+  const found=(a.courses||[]).find(c=>String(c.id)===CHAP.cid);
+  $('chaptitle').textContent='选择章节 · '+((found&&found.title)||CHAP.cid);
+  const done=cache.filter(p=>p.finished).length;
+  if(!$('chapsub').textContent){
+    $('chapsub').textContent=cache.length?('共 '+cache.length+' 个章节点, 其中 '+done+' 个图标显示已完成(不一定可信)。勾选要刷的章节, 不勾选任何项时点为刷全部。'):'';
+  }
+  if(!cache.length){
+    $('chapbody').innerHTML='<div class="hint">还没有该课程的章节列表，正在从学习通读取…若长时间无显示请点「从学习通刷新章节」</div>';
+    return;
+  }
+  $('chapbody').innerHTML=cache.map(p=>{
+    const on=allMode||sel.includes(String(p.id));
+    const j=parseInt(p.jobs,10)||0;
+    return `<label class="chrow"><input type="checkbox" data-id="${esc(p.id)}" ${on?'checked':''}>
+      <span class="cnm">${esc(p.title||('章节点 '+p.id))}</span>
+      ${p.finished?'<span class="cf">图标已完成</span>':''}
+      ${j?`<span class="cj">${j} 个任务点</span>`:''}</label>`;
+  }).join('');
+}
+function chapAll(flag){
+  $('chapbody').querySelectorAll('input[type=checkbox]').forEach(cb=>{cb.checked=!!flag;});
+}
+async function refreshChapters(){
+  const uid=CHAP.uid, cid=CHAP.cid;
+  if(!uid) return;
+  const pwEl=$('pw_'+uid);
+  const password=pwEl?pwEl.value.trim():'';
+  $('chapsub').textContent='正在从学习通读取章节列表…';
+  const r=await api('/api/accounts/'+uid+'/chapters','POST',{password:password,courses:[cid]});
+  if(!r.ok){ $('chapsub').textContent='读取失败：'+(r.error||'未知错误'); return; }
+  const a=ACCTS[uid]||{};
+  if(r.courses&&r.courses.length) a.courses=r.courses;
+  if(r.chapter_cache) a.chapter_cache=r.chapter_cache;
+  if(r.chapter_map) a.chapter_map=r.chapter_map;
+  ACCTS[uid]=a;
+  const err=((r.errors||{})[cid])||'';
+  $('chapsub').textContent=err?('读取失败：'+err):'';
+  renderChapters();
+  syncChapChips(a);
+}
+async function saveChapters(){
+  const uid=CHAP.uid, cid=CHAP.cid;
+  if(!uid) return;
+  const a=ACCTS[uid]||{};
+  const cache=((a.chapter_cache||{})[cid])||[];
+  if(!cache.length){ toast('还没有章节列表，先刷新章节'); return; }
+  const ids=[...$('chapbody').querySelectorAll('input:checked')].map(cb=>cb.dataset.id);
+  const allMode=!ids.length||ids.length>=cache.length;
+  const map=Object.assign({},a.chapter_map||{});
+  if(allMode){ delete map[cid]; } else { map[cid]=ids; }
+  const r=await api('/api/accounts/'+uid+'/chapter_select','POST',{chapter_map:map});
+  if(!r.ok){ toast(r.error||'保存失败'); return; }
+  a.chapter_map=r.chapter_map||map;
+  ACCTS[uid]=a;
+  syncChapChips(a);
+  toast(allMode?('该课程将刷全部 '+cache.length+' 章'):('已保存：只刷所选 '+ids.length+' 章'));
+  closeChapters();
+}
+function updateDynamic(a){
+  const badge=$('badge_'+a.uid);
+  if(a.last_error){ badge.className='badge err'; badge.textContent='异常'; }
+  else if(a.running){ badge.className='badge run'; badge.textContent='运行中'; }
+  else { badge.className='badge idle'; badge.textContent='空闲'; }
+  updateCourses(a);
+  $('startbtn_'+a.uid).disabled=a.running;
+  $('err_'+a.uid).textContent=a.last_error||'';
+  // 独立开关默认跟随全局（仅在元素未被用户操作时）
+  ['oq','oc'].forEach((p,i)=>{ const e=$(p+'_'+a.uid); if(e&&!e.dataset.touched){
+    e.classList.toggle('on',i?GLOBAL.auto_check:GLOBAL.quiz_only);
+    e.addEventListener('click',()=>e.dataset.touched=1); }});
+  // 进度条：只显示本轮正在刷课（worker 正在输出）的课程实时进度
+  const pw=$('prog_'+a.uid);
+  const live=Object.keys(a.progress||{});
+  pw.style.display=live.length?'':'none';
+  pw.innerHTML=live.map(cid=>progHTML(a,String(cid))).join('');
+  syncChapChips(a);
+}
+function progHTML(a,cid){
+  const p=(a.progress||{})[cid];
+  if(!p) return '';
+  const found=(a.courses||[]).find(c=>String(c.id)===cid);
+  const title=p.title||(found&&found.title)||cid;
+  const total=p.total||0;
+  const done=p.done||0, skip=p.skip||0, fail=p.fail||0;
+  const chs=p.chapters||[];
+  const undone=chs.filter(c=>c.s!=='done');
+  const finished=chs.filter(c=>c.s==='done');
+  const iconN=p.icon||0, unvN=p.unverified||0;
+  const wait=Math.max(0, undone.length-iconN-unvN-skip-fail);
+  const item=c=>{
+    const j=parseInt(c.j,10)||1;
+    return `<div class="ch-item ${c.s}"><span class="mk">${chMark(c.s)}</span>
+      <span class="nm">${esc(c.n)}</span>${j>1?`<span class="cj">${j} 个任务点</span>`:''}</div>`;
+  };
+  const detail=[
+    undone.length?`<div class="chgrp wait">○ 未完成 ${undone.length} 章</div>${undone.map(item).join('')}`:'',
+    finished.length?`<div class="chgrp done">✓ 已完成 ${finished.length} 章</div>${finished.map(item).join('')}`:''
+  ].join('');
+  const jobs=(p.jobs_total>0)?` · 任务点 ${p.jobs_done||0}/${p.jobs_total}`:'';
+  const upd=p.updated?` · 更新于 ${esc(p.updated)}`:'';
+  return `<div class="prog">
+      <div class="meta"><span class="ptitle">${esc(title)}</span>
+        <span class="pct-big">${p.pct||0}%</span></div>
+      <div class="bar"><div class="fill" style="width:${Math.min(100,p.pct||0)}%"></div></div>
+      <div class="psum">
+        <span class="tag done">已完成 ${done} 章</span>
+        <span class="tag wait">未完成 ${wait} 章</span>
+        ${skip?`<span class="tag skip">跳过 ${skip}</span>`:''}
+        ${fail?`<span class="tag fail">失败 ${fail}</span>`:''}
+        ${(p.icon||0)?`<span class="tag icon">待核查 ${p.icon}</span>`:''}
+        ${(p.unverified||0)?`<span class="tag unv">未核实 ${p.unverified}</span>`:''}
+        <span class="tot">共 ${total} 章${jobs} · ${esc(p.chapter||'等待开始')}${upd}</span>
+      </div>
+      <details class="chdet">
+        <summary>章节明细（未完成 ${wait}${iconN?` · 待核查 ${iconN}`:''}${unvN?` · 未核实 ${unvN}`:''} · 已完成 ${done}）</summary>
+        <div class="chlist">${detail||'<div class="hint">暂无章节</div>'}</div>
+      </details>
+    </div>`;
+}
+function renderCache(c){
+  const el=document.getElementById('cacheline'); if(!el) return;
+  const n=(c&&c.total)||0;
+  el.textContent=n?`共享题库 ${n} 题 · 跨账号复用`:'';
+}
+async function refresh(){ const s=await api('/api/state'); render(s.accounts); renderCache(s.cache); }
+
+loadGlobal(); refresh();
+setInterval(refresh,1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自动搜索辅助：只在抖音 / 迅雷内工作，用公开无障碍接口点开搜索框、写入关键词并触发搜索 -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/auto_search_desc"
+    android:notificationTimeout="90"
+    android:packageNames="com.ss.android.ugc.aweme,com.ss.android.ugc.aweme.lite,com.ss.android.ugc.live,com.ss.android.ugc.aweme.mobile,com.ss.android.ugc.trill,com.zhiliaoapp.musically,com.xunlei.downloadprovider,com.xunlei.thunder,com.xunlei.downloadprovider.lite" />

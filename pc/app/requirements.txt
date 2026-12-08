@@ -1,0 +1,15 @@
+flask
+pywebview
+requests
+tqdm
+loguru
+openai
+httpx
+tenacity
+pyaes
+urllib3
+pillow
+beautifulsoup4
+fonttools
+ddddocr
+pyinstaller

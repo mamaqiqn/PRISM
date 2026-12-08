@@ -1,0 +1,41 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 打包产物 ----
+build/
+dist/
+*.spec.bak
+payload.zip
+*.exe
+*.msi
+
+# ---- Android ----
+.gradle/
+.idea/
+local.properties
+*.iml
+android/app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ---- 日志与临时文件 ----
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+
+# ---- 本地配置与私密数据 ----
+*.ini
+!pc/app/*.ini.example
+config.local.*
+.env
+*.jks
+*.keystore
+# ---- 临时解压目录 ----
+_android_src/

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">超星刷课助手</string>
+    <string name="auto_search_desc">只有在你点击「抖音直达」或「迅雷直达」时使用：识别到抖音/迅雷在前台后，点开它的搜索框、填入关键词并触发搜索。不读取、不上传任何页面内容。</string>
+</resources>
