@@ -1,0 +1,82 @@
+name: build-release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install flask pywebview requests tqdm loguru openai httpx tenacity pyaes urllib3 pillow beautifulsoup4 fonttools pyinstaller
+
+      - name: Prepare fonts
+        shell: bash
+        run: |
+          mkdir -p pc/app/font
+          URL="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.18/files/noto-sans-sc-chinese-simplified-400-normal.woff2"
+          for w in Regular Medium; do
+            f="pc/app/font/SourceHanSansCN-$w.woff2"
+            if [ ! -s "$f" ]; then curl -fsSL -o "$f" "$URL" || true; fi
+          done
+          ls -l pc/app/font
+
+      - name: Build app onedir
+        shell: bash
+        run: |
+          cd pc/app
+          python -m PyInstaller --clean --noconfirm PRISM_Setup.spec
+          ls -l dist
+
+      - name: Pack payload
+        shell: bash
+        run: |
+          cd pc/installer
+          python -c "import os,zipfile;src=os.path.abspath(os.path.join('..','app','dist','PRISM'));z=zipfile.ZipFile('payload.zip','w',zipfile.ZIP_DEFLATED,6);[z.write(os.path.join(dp,f),os.path.relpath(os.path.join(dp,f),src)) for dp,dn,fn in os.walk(src) for f in fn];z.close();print('payload',os.path.getsize('payload.zip'))"
+
+      - name: Build installer
+        shell: bash
+        run: |
+          cd pc/installer
+          python -m PyInstaller --clean --noconfirm installer.spec
+          ls -l dist
+
+      - name: Pack source archives
+        shell: bash
+        run: |
+          mkdir -p out
+          python -c "import os,zipfile;z=zipfile.ZipFile('out/PRISM_pc_source.zip','w',zipfile.ZIP_DEFLATED,6);[z.write(os.path.join(dp,f),os.path.join('pc',os.path.relpath(os.path.join(dp,f),'pc'))) for top in ('pc/app','pc/installer') for dp,dn,fn in os.walk(top) if 'build' not in dp and 'dist' not in dp and '__pycache__' not in dp for f in fn];z.close();print('pc zip ok')"
+          python -c "import os,zipfile;z=zipfile.ZipFile('out/PRISM_android_source.zip','w',zipfile.ZIP_DEFLATED,6);[z.write(os.path.join(dp,f),os.path.join('android',os.path.relpath(os.path.join(dp,f),'android'))) for dp,dn,fn in os.walk('android') if '.gradle' not in dp and os.sep+'build' not in dp for f in fn];z.close();print('android zip ok')"
+          ls -l out
+
+      - name: Publish to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v6.0.0
+          name: PRISM v6
+          fail_on_unmatched_files: false
+          files: |
+            pc/installer/dist/PRISM_Setup_v6.exe
+            out/PRISM_pc_source.zip
+            out/PRISM_android_source.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
