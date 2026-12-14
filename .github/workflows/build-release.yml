@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,20 +27,39 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install flask pywebview requests tqdm loguru openai httpx tenacity pyaes urllib3 pillow beautifulsoup4 fonttools pyinstaller
+          python -m pip install flask pywebview requests tqdm loguru openai httpx tenacity pyaes urllib3 pillow beautifulsoup4 fonttools brotli pyinstaller
 
-      - name: Prepare fonts and optional assets
+      - name: Prepare original fonts and optional assets
         shell: bash
         run: |
           mkdir -p pc/app/font pc/app/resource
+          BASE="https://raw.githubusercontent.com/adobe-fonts/source-han-sans/release/OTF/SimplifiedChinese"
+          if [ ! -s pc/app/font/SourceHanSansCN-Regular.woff2 ]; then
+            curl -fL --retry 3 -m 600 -o /tmp/reg.otf "$BASE/SourceHanSansCN-Regular.otf" || true
+            curl -fL --retry 3 -m 600 -o /tmp/med.otf "$BASE/SourceHanSansCN-Medium.otf" || true
+            ls -l /tmp/reg.otf /tmp/med.otf 2>/dev/null || true
+            python -c "
+import os
+from fontTools.ttLib import TTFont
+pairs=[('/tmp/reg.otf','pc/app/font/SourceHanSansCN-Regular.woff2'),('/tmp/med.otf','pc/app/font/SourceHanSansCN-Medium.woff2')]
+for src,dst in pairs:
+    if os.path.exists(src) and os.path.getsize(src) > 1000000:
+        f=TTFont(src); f.flavor='woff2'; f.save(dst)
+        print('converted', dst, os.path.getsize(dst))
+    else:
+        print('missing', src)
+"
+          fi
+          if [ -s /tmp/reg.otf ]; then cp -f /tmp/reg.otf pc/app/font/SourceHanSansCN-Regular.otf; fi
+          if [ -s /tmp/med.otf ]; then cp -f /tmp/med.otf pc/app/font/SourceHanSansCN-Medium.otf; fi
           URL="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.18/files/noto-sans-sc-chinese-simplified-400-normal.woff2"
           for w in Regular Medium; do
             f="pc/app/font/SourceHanSansCN-$w.woff2"
-            if [ ! -s "$f" ]; then curl -fsSL -o "$f" "$URL" || true; fi
+            if [ ! -s "$f" ]; then curl -fsSL -m 300 -o "$f" "$URL" || true; fi
           done
           python -c "import os;from PIL import Image;os.path.exists('pc/app/background.png') or Image.open('pc/app/wall/aurora.jpg').convert('RGB').resize((1920,1080)).save('pc/app/background.png')"
           python -c "import os;os.path.exists('pc/app/resource/font_map_table.json') or open('pc/app/resource/font_map_table.json','w',encoding='utf-8').write('{}')"
-          ls -l pc/app/background.png pc/app/resource pc/app/font
+          ls -l pc/app/font pc/app/background.png pc/app/resource
 
       - name: Build app onedir
         shell: bash
