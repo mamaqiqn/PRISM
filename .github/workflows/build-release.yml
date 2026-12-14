@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
           done
           python -c "import os;from PIL import Image;os.path.exists('pc/app/background.png') or Image.open('pc/app/wall/aurora.jpg').convert('RGB').resize((1920,1080)).save('pc/app/background.png')"
           python -c "import os;os.path.exists('pc/app/resource/font_map_table.json') or open('pc/app/resource/font_map_table.json','w',encoding='utf-8').write('{}')"
-          ls -l pc/app/font pc/app/background.png pc/app/resource
+          ls -l pc/app/background.png pc/app/resource pc/app/font
 
       - name: Build app onedir
         shell: bash
@@ -48,6 +48,30 @@ jobs:
           cd pc/app
           python -m PyInstaller --clean --noconfirm PRISM_Setup.spec
           ls -l dist
+
+      - name: Report dist composition
+        shell: bash
+        run: |
+          python -c "import os;p='pc/app/dist/PRISM';print('total', round(sum(os.path.getsize(os.path.join(dp,f)) for dp,dn,fn in os.walk(p) for f in fn)/1048576,1),'MB');rows=sorted(((round(sum(os.path.getsize(os.path.join(dp,f)) for dp,dn,fn in os.walk(os.path.join(p,d)) for f in fn)/1048576,1),d) for d in os.listdir(p) if os.path.isdir(os.path.join(p,d))),reverse=True)[:12];print('\n'.join('%7.1fMB %s'%(s,n) for s,n in rows))"
+
+      - name: Smoke test built app
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "pc/app/dist/PRISM/PRISM.exe"
+          if (-not (Test-Path $exe)) { throw "PRISM.exe not found" }
+          $p = Start-Process -FilePath $exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 12; $i++) {
+            Start-Sleep -Seconds 4
+            try {
+              $r = Invoke-WebRequest -Uri "http://127.0.0.1:8899/" -UseBasicParsing -TimeoutSec 5
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { }
+          }
+          if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+          Get-Process PRISM -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "built app did not answer on 127.0.0.1:8899" }
+          Write-Host "SMOKE OK: page served"
 
       - name: Pack payload
         shell: bash
