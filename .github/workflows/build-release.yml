@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/build-release.yml'
+      - 'scripts/**'
 
 permissions:
   contents: write
@@ -25,53 +26,19 @@ jobs:
 
       - name: Install dependencies
         shell: bash
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install flask pywebview requests tqdm loguru openai httpx tenacity pyaes urllib3 pillow beautifulsoup4 fonttools brotli pyinstaller
+        run: python -m pip install --upgrade pip flask pywebview requests tqdm loguru openai httpx tenacity pyaes urllib3 pillow beautifulsoup4 fonttools brotli pyinstaller
 
-      - name: Prepare original fonts and optional assets
+      - name: Prepare fonts and optional assets
         shell: bash
-        run: |
-          mkdir -p pc/app/font pc/app/resource
-          BASE="https://raw.githubusercontent.com/adobe-fonts/source-han-sans/release/OTF/SimplifiedChinese"
-          if [ ! -s pc/app/font/SourceHanSansCN-Regular.woff2 ]; then
-            curl -fL --retry 3 -m 600 -o /tmp/reg.otf "$BASE/SourceHanSansCN-Regular.otf" || true
-            curl -fL --retry 3 -m 600 -o /tmp/med.otf "$BASE/SourceHanSansCN-Medium.otf" || true
-            ls -l /tmp/reg.otf /tmp/med.otf 2>/dev/null || true
-            python -c "
-import os
-from fontTools.ttLib import TTFont
-pairs=[('/tmp/reg.otf','pc/app/font/SourceHanSansCN-Regular.woff2'),('/tmp/med.otf','pc/app/font/SourceHanSansCN-Medium.woff2')]
-for src,dst in pairs:
-    if os.path.exists(src) and os.path.getsize(src) > 1000000:
-        f=TTFont(src); f.flavor='woff2'; f.save(dst)
-        print('converted', dst, os.path.getsize(dst))
-    else:
-        print('missing', src)
-"
-          fi
-          if [ -s /tmp/reg.otf ]; then cp -f /tmp/reg.otf pc/app/font/SourceHanSansCN-Regular.otf; fi
-          if [ -s /tmp/med.otf ]; then cp -f /tmp/med.otf pc/app/font/SourceHanSansCN-Medium.otf; fi
-          URL="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.18/files/noto-sans-sc-chinese-simplified-400-normal.woff2"
-          for w in Regular Medium; do
-            f="pc/app/font/SourceHanSansCN-$w.woff2"
-            if [ ! -s "$f" ]; then curl -fsSL -m 300 -o "$f" "$URL" || true; fi
-          done
-          python -c "import os;from PIL import Image;os.path.exists('pc/app/background.png') or Image.open('pc/app/wall/aurora.jpg').convert('RGB').resize((1920,1080)).save('pc/app/background.png')"
-          python -c "import os;os.path.exists('pc/app/resource/font_map_table.json') or open('pc/app/resource/font_map_table.json','w',encoding='utf-8').write('{}')"
-          ls -l pc/app/font pc/app/background.png pc/app/resource
+        run: python scripts/prepare_assets.py
 
       - name: Build app onedir
         shell: bash
-        run: |
-          cd pc/app
-          python -m PyInstaller --clean --noconfirm PRISM_Setup.spec
-          ls -l dist
+        run: cd pc/app && python -m PyInstaller --clean --noconfirm PRISM_Setup.spec && ls -l dist
 
       - name: Report dist composition
         shell: bash
-        run: |
-          python -c "import os;p='pc/app/dist/PRISM';print('total', round(sum(os.path.getsize(os.path.join(dp,f)) for dp,dn,fn in os.walk(p) for f in fn)/1048576,1),'MB');rows=sorted(((round(sum(os.path.getsize(os.path.join(dp,f)) for dp,dn,fn in os.walk(os.path.join(p,d)) for f in fn)/1048576,1),d) for d in os.listdir(p) if os.path.isdir(os.path.join(p,d))),reverse=True)[:12];print('\n'.join('%7.1fMB %s'%(s,n) for s,n in rows))"
+        run: python scripts/report_dist.py
 
       - name: Smoke test built app
         shell: pwsh
@@ -94,24 +61,15 @@ for src,dst in pairs:
 
       - name: Pack payload
         shell: bash
-        run: |
-          cd pc/installer
-          python -c "import os,zipfile;src=os.path.abspath(os.path.join('..','app','dist','PRISM'));z=zipfile.ZipFile('payload.zip','w',zipfile.ZIP_DEFLATED,6);[z.write(os.path.join(dp,f),os.path.relpath(os.path.join(dp,f),src)) for dp,dn,fn in os.walk(src) for f in fn];z.close();print('payload',os.path.getsize('payload.zip'))"
+        run: python scripts/pack_payload.py
 
       - name: Build installer
         shell: bash
-        run: |
-          cd pc/installer
-          python -m PyInstaller --clean --noconfirm installer.spec
-          ls -l dist
+        run: cd pc/installer && python -m PyInstaller --clean --noconfirm installer.spec && ls -l dist
 
       - name: Pack source archives
         shell: bash
-        run: |
-          mkdir -p out
-          python -c "import os,zipfile;z=zipfile.ZipFile('out/PRISM_pc_source.zip','w',zipfile.ZIP_DEFLATED,6);[z.write(os.path.join(dp,f),os.path.join('pc',os.path.relpath(os.path.join(dp,f),'pc'))) for top in ('pc/app','pc/installer') for dp,dn,fn in os.walk(top) if 'build' not in dp and 'dist' not in dp and '__pycache__' not in dp for f in fn];z.close();print('pc zip ok')"
-          python -c "import os,zipfile;z=zipfile.ZipFile('out/PRISM_android_source.zip','w',zipfile.ZIP_DEFLATED,6);[z.write(os.path.join(dp,f),os.path.join('android',os.path.relpath(os.path.join(dp,f),'android'))) for dp,dn,fn in os.walk('android') if '.gradle' not in dp and os.sep+'build' not in dp for f in fn];z.close();print('android zip ok')"
-          ls -l out
+        run: python scripts/pack_sources.py
 
       - name: Publish to release
         uses: softprops/action-gh-release@v2
