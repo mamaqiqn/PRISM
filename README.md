@@ -8,15 +8,15 @@ PRISM 是一个本地运行的学习通（超星）课程任务管理工具：�
 
 ---
 
-## 截图
+## 界面预览
 
 | 主页 | 我的 |
 | --- | --- |
-| ![主页](docs/screenshots/home.png) | ![我的](docs/screenshots/me.png) |
+| ![](docs/screenshots/01-home.jpg) | ![](docs/screenshots/02-mine.jpg) |
 
 | 天气特效 | 天气地图 | 使用公告 |
 | --- | --- | --- |
-| ![天气特效](docs/screenshots/weather-effects.png) | ![天气地图](docs/screenshots/weather-map.png) | ![公告](docs/screenshots/notice.png) |
+| ![](docs/screenshots/03-weather-fx.jpg) | ![](docs/screenshots/04-weather-map.jpg) | ![](docs/screenshots/05-notice.jpg) |
 
 ---
 
@@ -48,11 +48,11 @@ PRISM 是一个本地运行的学习通（超星）课程任务管理工具：�
 
 到 [Releases](../../releases) 获取：
 
-| 文件 | 说明 |
-| --- | --- |
-| `PRISM_Setup_v6.exe` | Windows 安装程序（免管理员，装到 `%LOCALAPPDATA%\Programs\PRISM`） |
-| `PRISM_pc_source.zip` | Windows 端完整源码 |
-| `PRISM_android_source.zip` | Android 端完整源码工程 |
+| 文件 | 大小 | 说明 |
+| --- | --- | --- |
+| `PRISM_Setup_v6.exe` | 71.5 MB | Windows 安装程序（免管理员，装到 `%LOCALAPPDATA%\Programs\PRISM`） |
+| `PRISM_pc_source.zip` | 29.2 MB | Windows 端完整源码（含字体、背景图、资源） |
+| `PRISM_android_source.zip` | 3.6 MB | Android 端完整 Gradle 工程 |
 
 > Android 端仓库内为源码，需自行用 Android Studio 构建（见下文）。
 
@@ -89,6 +89,29 @@ cd ../installer && python -m PyInstaller --clean --noconfirm installer.spec
 ```bash
 cd android
 ./gradlew assembleRelease     # 需本地安装 Android SDK 与 JDK 17
+```
+
+---
+
+## 自动构建
+
+仓库内置 `.github/workflows/build-release.yml`，推送或手动触发即会在 `windows-latest` 上完成：
+
+1. 安装依赖（`pywebview` / `flask` / `pyinstaller` 等）
+2. 从 [adobe-fonts/source-han-sans](https://github.com/adobe-fonts/source-han-sans) 官方 release 包取出原版思源黑体 OTF，用 fontTools 转 woff2
+3. PyInstaller onedir 构建 → 打 `payload.zip` → 构建安装程序 → 打包两个源码 zip
+4. **冒烟测试**：在 runner 上真实启动程序，轮询 `127.0.0.1:8899` 首页返回 200 才允许发布
+5. 通过后才挂到 Release `v6.0.0`（构建失败不会覆盖已发布资产）
+
+本地构建等价命令（在仓库根目录）：
+
+```bash
+python scripts/prepare_assets.py
+cd pc/app && python -m PyInstaller --clean --noconfirm PRISM_Setup.spec && cd ../..
+python scripts/report_dist.py
+python scripts/pack_payload.py
+cd pc/installer && python -m PyInstaller --clean --noconfirm installer.spec && cd ../..
+python scripts/pack_sources.py
 ```
 
 ---
