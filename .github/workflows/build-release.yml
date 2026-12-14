@@ -29,16 +29,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install flask pywebview requests tqdm loguru openai httpx tenacity pyaes urllib3 pillow beautifulsoup4 fonttools pyinstaller
 
-      - name: Prepare fonts
+      - name: Prepare fonts and optional assets
         shell: bash
         run: |
-          mkdir -p pc/app/font
+          mkdir -p pc/app/font pc/app/resource
           URL="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-sc@5.0.18/files/noto-sans-sc-chinese-simplified-400-normal.woff2"
           for w in Regular Medium; do
             f="pc/app/font/SourceHanSansCN-$w.woff2"
             if [ ! -s "$f" ]; then curl -fsSL -o "$f" "$URL" || true; fi
           done
-          ls -l pc/app/font
+          python -c "import os;from PIL import Image;os.path.exists('pc/app/background.png') or Image.open('pc/app/wall/aurora.jpg').convert('RGB').resize((1920,1080)).save('pc/app/background.png')"
+          python -c "import os;os.path.exists('pc/app/resource/font_map_table.json') or open('pc/app/resource/font_map_table.json','w',encoding='utf-8').write('{}')"
+          ls -l pc/app/font pc/app/background.png pc/app/resource
 
       - name: Build app onedir
         shell: bash
